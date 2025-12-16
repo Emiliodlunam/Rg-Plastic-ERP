@@ -2,17 +2,11 @@ name: CI/CD Pipeline - RG Plastic ERP
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, master]
   pull_request:
-    branches: [main]
-
-env:
-  NODE_VERSION: '18'
+    branches: [main, master]
 
 jobs:
-  # ========================================
-  # JOB 1: Pruebas del Backend
-  # ========================================
   test-backend:
     name: 🧪 Test Backend
     runs-on: ubuntu-latest
@@ -39,13 +33,11 @@ jobs:
       - name: 🟢 Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: rg-plastic-api/package-lock.json
+          node-version: '18'
 
       - name: 📦 Instalar dependencias
         working-directory: ./rg-plastic-api
-        run: npm ci
+        run: npm install
 
       - name: 🧪 Ejecutar tests unitarios
         working-directory: ./rg-plastic-api
@@ -59,17 +51,6 @@ jobs:
           JWT_SECRET: test-secret-key-for-ci
           JWT_EXPIRES_IN: 24h
 
-      - name: 📊 Subir reporte de cobertura
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backend-coverage
-          path: rg-plastic-api/coverage/
-          retention-days: 7
-
-  # ========================================
-  # JOB 2: Pruebas del Frontend
-  # ========================================
   test-frontend:
     name: 🧪 Test Frontend
     runs-on: ubuntu-latest
@@ -81,13 +62,11 @@ jobs:
       - name: 🟢 Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: rg-plastic-frontend/package-lock.json
+          node-version: '18'
 
       - name: 📦 Instalar dependencias
         working-directory: ./rg-plastic-frontend
-        run: npm ci
+        run: npm install --legacy-peer-deps
 
       - name: 🧪 Ejecutar tests
         working-directory: ./rg-plastic-frontend
@@ -95,17 +74,6 @@ jobs:
         env:
           CI: true
 
-      - name: 📊 Subir reporte de cobertura
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frontend-coverage
-          path: rg-plastic-frontend/coverage/
-          retention-days: 7
-
-  # ========================================
-  # JOB 3: Build Frontend
-  # ========================================
   build-frontend:
     name: 🔨 Build Frontend
     runs-on: ubuntu-latest
@@ -118,13 +86,11 @@ jobs:
       - name: 🟢 Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: rg-plastic-frontend/package-lock.json
+          node-version: '18'
 
       - name: 📦 Instalar dependencias
         working-directory: ./rg-plastic-frontend
-        run: npm ci
+        run: npm install --legacy-peer-deps
 
       - name: 🔨 Build producción
         working-directory: ./rg-plastic-frontend
@@ -139,14 +105,11 @@ jobs:
           path: rg-plastic-frontend/build/
           retention-days: 7
 
-  # ========================================
-  # JOB 4: Build y Push Docker Image
-  # ========================================
   build-docker:
     name: 🐳 Build Docker
     runs-on: ubuntu-latest
     needs: [test-backend, build-frontend]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
 
     steps:
       - name: 📥 Checkout código
@@ -175,31 +138,3 @@ jobs:
           tags: |
             ${{ secrets.DOCKERHUB_USERNAME }}/rg-plastic-erp:latest
             ${{ secrets.DOCKERHUB_USERNAME }}/rg-plastic-erp:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  # ========================================
-  # JOB 5: Deploy a Producción (Self-Hosted)
-  # ========================================
-  deploy:
-    name: 🚀 Deploy Producción
-    runs-on: self-hosted
-    needs: [build-docker]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-
-    steps:
-      - name: 📥 Checkout código
-        uses: actions/checkout@v4
-
-      - name: 🚀 Desplegar aplicación
-        run: |
-          echo "🔄 Descargando nuevas imágenes..."
-          docker compose pull
-          
-          echo "🚀 Reiniciando servicios..."
-          docker compose up -d --remove-orphans
-          
-          echo "🧹 Limpiando imágenes antiguas..."
-          docker image prune -f
-          
-          echo "✅ Despliegue completado!"
