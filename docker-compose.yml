@@ -1,0 +1,49 @@
+services:
+  app:
+    image: rg-plastic-erp:latest
+    container_name: rg-plastic-app
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres123
+      DB_NAME: rg_plastic
+      JWT_SECRET: mi_clave_secreta_super_segura_2024
+      JWT_EXPIRES_IN: 24h
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - rg-network
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: rg-plastic-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+      POSTGRES_DB: rg_plastic
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - rg-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rg_plastic"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  rg-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
